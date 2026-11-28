@@ -29,7 +29,7 @@ export function applyBrushEffect(
     // Contour reinforcement: darken sketch pixels near detected edges
     const edgeStr = 0.15 + intensity * 0.02; // 17-35% darkening
     for (let i = 0; i < w * h; i++) {
-      const e = edges[i * 4]; // edge brightness (dark = strong edge)
+      const e = edges[i]; // edge brightness (dark = strong edge)
       if (e < 140) {
         // Near an edge — darken proportionally
         const factor = 1 - edgeStr * (1 - e / 140);

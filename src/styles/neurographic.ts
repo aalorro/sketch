@@ -1,7 +1,7 @@
 import type { RenderParams, RandFn } from '../types';
 
 /* ── Neurographic art ────────────────────────────────────────────────
-   1. Neuro-lines  — free, organic curves across the canvas
+   1. Edge-to-edge curves — organic lines steered by source image edges
    2. Rounded intersections — blur+threshold rounds every junction
    3. Coloured cells — enclosed regions filled with softened image colour
    ──────────────────────────────────────────────────────────────────── */
@@ -9,40 +9,61 @@ import type { RenderParams, RandFn } from '../types';
 interface Pt { x: number; y: number }
 
 export function renderNeurographic(
-  { ctx, w, h, gray, intensity, stroke, rand, originalColors }: RenderParams
+  { ctx, w, h, edges, gray, intensity, stroke, rand, originalColors }: RenderParams
 ): void {
-  const lineW  = Math.max(2, 1.5 + stroke * 0.45);
-  const nLines = Math.round(12 + intensity * 3);           // 15 – 42
-  const step   = Math.min(w, h) * 0.025;
-  const blurR  = Math.max(3, Math.round(lineW * 1.3));
+  const lineW = Math.max(1.2, 1 + stroke * 0.25);
+  const step  = Math.min(w, h) * 0.025;
+  const blurR = Math.max(2, Math.round(lineW));
 
-  /* ── 1. Generate neuro-line paths ─────────────────────────────── */
+  /* ── 1. Generate edge-to-edge lines steered by image edges ───────── */
+  const nLines = Math.round(12 + intensity * 3);             // 15 – 42
   const paths: Pt[][] = [];
+  const perim = 2 * (w + h);
+  const spacing = perim / nLines;
+
   for (let i = 0; i < nLines; i++) {
-    const p = neuroLine(w, h, rand, step);
+    // Distribute start points evenly around the canvas perimeter
+    const pos = ((i + rand() * 0.6) * spacing) % perim;
+    let sx: number, sy: number;
+    if (pos < w) {
+      sx = pos; sy = 0;                                      // top edge
+    } else if (pos < w + h) {
+      sx = w;   sy = pos - w;                                // right edge
+    } else if (pos < 2 * w + h) {
+      sx = 2 * w + h - pos; sy = h;                         // bottom edge
+    } else {
+      sx = 0;   sy = perim - pos;                            // left edge
+    }
+
+    // Aim generally toward opposite side with randomness
+    const angle = Math.atan2(
+      h / 2 - sy + (rand() - 0.5) * h * 0.5,
+      w / 2 - sx + (rand() - 0.5) * w * 0.5
+    );
+
+    const p = edgeGuidedWalk(edges, w, h, sx, sy, angle, rand, step);
     if (p.length > 3) paths.push(p);
   }
 
-  /* ── 2. Draw thick lines for blur input ───────────────────────── */
+  /* ── 2. Draw thick lines for blur input ──────────────────────────── */
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, w, h);
-  drawLines(ctx, paths, lineW * 1.6);
+  drawLines(ctx, paths, lineW * 1.4);
 
-  /* ── 3. Extract grayscale, blur to round all corners ──────────── */
+  /* ── 3. Extract grayscale, blur to round all corners ─────────────── */
   const img = ctx.getImageData(0, 0, w, h);
   const N   = w * h;
   const src = new Uint8Array(N);
   for (let i = 0; i < N; i++) src[i] = img.data[i * 4];
 
-  // Two-pass box blur ≈ Gaussian — naturally rounds every corner
   const blurred = boxBlur(boxBlur(src, w, h, blurR), w, h, blurR);
 
-  /* ── 4. Threshold → rounded binary mask → flood-fill cells ────── */
+  /* ── 4. Threshold → rounded binary mask → flood-fill cells ───────── */
   const mask = new Uint8Array(N);
-  for (let i = 0; i < N; i++) mask[i] = blurred[i] < 200 ? 1 : 0;
+  for (let i = 0; i < N; i++) mask[i] = blurred[i] < 190 ? 1 : 0;
   const labels = labelCells(mask, w, h);
 
-  /* ── 5. Compute cell palette ──────────────────────────────────── */
+  /* ── 5. Compute cell palette ─────────────────────────────────────── */
   const hasRGB = originalColors !== undefined && originalColors.length >= N * 3;
   const sums = new Map<number, { r: number; g: number; b: number; n: number }>();
   for (let i = 0; i < N; i++) {
@@ -61,13 +82,13 @@ export function renderNeurographic(
   const pal = new Map<number, [number, number, number]>();
   for (const [id, s] of sums) {
     pal.set(id, [
-      Math.round(s.r / s.n * 0.65 + 90),
-      Math.round(s.g / s.n * 0.65 + 90),
-      Math.round(s.b / s.n * 0.65 + 90),
+      Math.round(s.r / s.n * 0.8 + 50),
+      Math.round(s.g / s.n * 0.8 + 50),
+      Math.round(s.b / s.n * 0.8 + 50),
     ]);
   }
 
-  /* ── 6. Render: rounded-mask lines + coloured cells ───────────── */
+  /* ── 6. Render: rounded-mask lines + coloured cells ──────────────── */
   const px = img.data;
   for (let i = 0; i < N; i++) {
     if (mask[i]) {
@@ -78,41 +99,59 @@ export function renderNeurographic(
         const c = pal.get(id)!;
         px[i * 4] = c[0]; px[i * 4 + 1] = c[1]; px[i * 4 + 2] = c[2];
       }
-      // else: white background (unchanged)
     }
     px[i * 4 + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
 
-  /* ── 7. Sharp lines on top for clean anti-aliased edges ────────── */
+  /* ── 7. Sharp lines on top for clean anti-aliased edges ──────────── */
   drawLines(ctx, paths, lineW);
 }
 
-/* ── Line generation ─────────────────────────────────────────────── */
+/* ── Edge-guided walk (canvas-edge to canvas-edge) ─────────────────── */
 
-function neuroLine(w: number, h: number, rand: RandFn, step: number): Pt[] {
-  const pts: Pt[] = [];
-  const side = (rand() * 4) | 0;
-  let x: number, y: number;
-  if (side === 0)      { x = 0;          y = rand() * h; }
-  else if (side === 1) { x = w;          y = rand() * h; }
-  else if (side === 2) { x = rand() * w; y = 0; }
-  else                 { x = rand() * w; y = h; }
-  pts.push({ x, y });
-
-  let angle = Math.atan2(
-    h / 2 - y + (rand() - 0.5) * h * 0.6,
-    w / 2 - x + (rand() - 0.5) * w * 0.6
-  );
+function edgeGuidedWalk(
+  edges: Uint8ClampedArray, w: number, h: number,
+  startX: number, startY: number, startAngle: number,
+  rand: RandFn, step: number
+): Pt[] {
+  const pts: Pt[] = [{ x: startX, y: startY }];
+  let x = startX, y = startY;
+  let angle = startAngle;
   const maxSteps = Math.ceil(Math.hypot(w, h) / step * 1.8);
+  const fanCount = 14;
+  const fanSpread = Math.PI * 0.7;                           // ±63°
 
   for (let s = 0; s < maxSteps; s++) {
-    angle += (rand() - 0.5) * (0.3 + rand() * 0.4);
+    let bestAngle = angle, bestScore = -1;
+
+    for (let f = 0; f < fanCount; f++) {
+      const ta = angle - fanSpread / 2 + (f / (fanCount - 1)) * fanSpread;
+
+      // Multi-distance lookahead — detects and curves toward edges early
+      let eSum = 0;
+      for (let d = 1; d <= 3; d++) {
+        const lx = Math.round(x + Math.cos(ta) * step * d);
+        const ly = Math.round(y + Math.sin(ta) * step * d);
+        if (lx >= 0 && lx < w && ly >= 0 && ly < h) {
+          eSum += edges[ly * w + lx] / d;                   // nearer = stronger
+        }
+      }
+
+      const dev = Math.abs(ta - angle);
+      const momentum = Math.max(0, 1 - dev / (fanSpread / 2));
+      const score = eSum * 1.0 + momentum * 45;
+      if (score > bestScore) { bestScore = score; bestAngle = ta; }
+    }
+
+    angle = bestAngle + (rand() - 0.5) * 0.15;              // organic wobble
     x += Math.cos(angle) * step;
     y += Math.sin(angle) * step;
     pts.push({ x, y });
-    if (x < -15 || x > w + 15 || y < -15 || y > h + 15) break;
+
+    if (x < -5 || x > w + 5 || y < -5 || y > h + 5) break;
   }
+
   return pts;
 }
 
@@ -145,7 +184,6 @@ function boxBlur(src: Uint8Array, w: number, h: number, r: number): Uint8Array {
   const tmp  = new Uint8Array(N);
   const out  = new Uint8Array(N);
 
-  // Horizontal pass
   for (let y = 0; y < h; y++) {
     const row = y * w;
     let sum = 0;
@@ -157,7 +195,6 @@ function boxBlur(src: Uint8Array, w: number, h: number, r: number): Uint8Array {
     }
   }
 
-  // Vertical pass
   for (let x = 0; x < w; x++) {
     let sum = 0;
     for (let k = -r; k <= r; k++) sum += tmp[Math.max(0, Math.min(h - 1, k)) * w + x];
