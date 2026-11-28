@@ -7,7 +7,11 @@
       "Bash(npx tsc:*)",
       "Bash(npx vite:*)",
       "mcp__ide__getDiagnostics",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "Bash(where gh:*)",
+      "Bash(npm run:*)",
+      "WebFetch(domain:aalorro.github.io)",
+      "WebFetch(domain:www.sketchify.work)"
     ]
   }
 }

@@ -155,6 +155,7 @@
             <option value="gesture">Gesture sketching</option>
             <option value="lineart">Line art / ink outline</option>
             <option value="crosscontour">Cross-contour</option>
+            <option value="neurographic">Neurographic</option>
           </optgroup>
           <optgroup label="Shading-driven sketch styles">
             <option value="hatching">Hatching</option>
@@ -460,7 +461,7 @@
 
   <footer>
     <small>&copy; 2026 ArtMondo. All rights reserved. Sketchify is an open-source project licensed under MIT.</small>
-    <small style="display:block;margin-top:8px">Sketchify version 2.1.0</small>
+    <small style="display:block;margin-top:8px">Sketchify version 2.2.0</small>
     <small style="display:block;margin-top:12px">
       <a href="https://discord.gg/nqY5xSx6" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;border-bottom:1px dotted;transition:all 0.2s;cursor:pointer">Join our Discord community 💬</a>
       <span style="margin:0 8px;opacity:0.5">•</span>
@@ -474,7 +475,7 @@
       <span style="margin:0 8px;opacity:0.5">•</span>
       <a href="#" onclick="document.getElementById('modal-about').style.display='flex'; return false;" style="color:inherit;text-decoration:none;border-bottom:1px dotted;transition:all 0.2s;cursor:pointer">About</a>
       <span style="margin:0 8px;opacity:0.5">•</span>
-      <a href="https://github.com/aalorro/sketch/releases/tag/v2.1.0" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;border-bottom:1px dotted;transition:all 0.2s;cursor:pointer">Download Server 💾</a>
+      <a href="https://github.com/aalorro/sketch/releases/tag/v2.2.0" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;border-bottom:1px dotted;transition:all 0.2s;cursor:pointer">Download Server 💾</a>
     </small>
   </footer>
 
@@ -935,7 +936,7 @@
       <button class="modal-close" type="button">&times;</button>
       <h3>About Sketchify</h3>
 
-      <p><strong>Sketchify v2.1.0</strong> by <a href="https://github.com/aalorro" target="_blank" rel="noopener noreferrer" style="color:#7c3aed;text-decoration:underline;font-weight:600">ArtMondo</a></p>
+      <p><strong>Sketchify v2.2.0</strong> by <a href="https://github.com/aalorro" target="_blank" rel="noopener noreferrer" style="color:#7c3aed;text-decoration:underline;font-weight:600">ArtMondo</a></p>
 
       <p>Sketchify is a free, open-source web application that transforms your photos into artistic sketches entirely in the browser. No uploads, no servers, no accounts &mdash; your images never leave your device.</p>
 
@@ -1039,6 +1040,13 @@
     <div class="modal-content" style="max-height:80vh;overflow-y:auto;max-width:700px">
       <button class="modal-close" type="button">&times;</button>
       <h3>📝 Changelog</h3>
+
+      <h4>Version 2.2.0 (November 28, 2026)</h4>
+      <ul>
+        <li><strong>Neurographic Style:</strong> Lines now trace the source image's contours via edge-guided walks instead of random curves — edge-to-edge paths, thinner strokes, and improved color fidelity</li>
+        <li><strong>Blind Contour Style:</strong> Multi-distance edge following with reduced drift for accurate source tracing; grid-distributed starts for full canvas coverage</li>
+        <li><strong>Line Technique Fix:</strong> Fixed indexing bug that caused a repeating quarter-image pattern across all styles</li>
+      </ul>
 
       <h4>Version 2.1.0 (August 19, 2026)</h4>
       <ul>

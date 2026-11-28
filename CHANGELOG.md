@@ -2,6 +2,15 @@
 
 All notable changes to Sketchify are documented in this file.
 
+## [2.2.0] - 2026-11-28
+
+### Fixed
+- **Neurographic style:** Replaced random line generation with edge-to-edge walks steered by source image edges — lines now trace the subject's contours with organic curves, thinner strokes, tighter blur, and improved color fidelity
+- **Blind contour style:** Stronger multi-distance edge following with reduced drift so strokes actually trace the source image; grid-distributed start points for full canvas coverage instead of clustering in one half
+- **Line technique:** Fixed edges array indexing bug (`edges[i*4]` → `edges[i]`) that caused a repeating quarter-image pattern across all styles and mediums
+
+---
+
 ## [2.1.0] - 2026-08-19
 
 ### Added
