@@ -158,7 +158,14 @@ export function applyColorization(
     }
 
     // Use sketch's brightness with original hue/saturation
-    const newL = sketchGray / 255;
+    // Compress lightness range so near-white pixels still show a color tint
+    const rawL = sketchGray / 255;
+    const colorFloor = 0.15; // keep a visible tint even on "paper" areas
+    const newL = colorFloor + (1 - colorFloor - colorFloor) * Math.pow(rawL, 1.3);
+
+    // Boost saturation — many source images have low natural saturation
+    // which would otherwise render nearly grayscale after colorization.
+    const boostedSat = Math.min(1, sat! * 2.5);
 
     // Convert back to RGB
     const hue2rgb = (p: number, q: number, t: number): number => {
@@ -171,10 +178,10 @@ export function applyColorization(
     };
 
     let r: number, g: number, b: number;
-    if (sat! === 0) {
+    if (boostedSat === 0) {
       r = g = b = newL;
     } else {
-      const q = newL < 0.5 ? newL * (1 + sat!) : newL + sat! - newL * sat!;
+      const q = newL < 0.5 ? newL * (1 + boostedSat) : newL + boostedSat - newL * boostedSat;
       const p = 2 * newL - q;
       r = hue2rgb(p, q, hue! + 1 / 3);
       g = hue2rgb(p, q, hue!);

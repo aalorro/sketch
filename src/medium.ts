@@ -118,153 +118,96 @@ export function applyMediumEffect(
     }
 
     case 'pastel': {
-      // Chalk pastel: smeared edges, chalky lifted colors from original, heavy grain + tooth.
-      // Step 1 -- wide edge softening (2-pixel radius blur for smeared chalk look)
+      // Chalk pastel: smeared edges, chalky lifted colors, heavy coarse grain.
+      // Distinctly softer (blur) and less waxy/saturated than others.
       const src = new Uint8ClampedArray(d);
       for (let y = 2; y < h - 2; y++) {
         for (let x = 2; x < w - 2; x++) {
           const i = y * w + x;
-          if (src[i * 4] < 236) {
-            const avg =
-              (src[i * 4] +
-                src[(i - 1) * 4] + src[(i + 1) * 4] +
-                src[(i - w) * 4] + src[(i + w) * 4] +
-                src[(i - 2) * 4] + src[(i + 2) * 4] +
-                src[(i - w * 2) * 4] + src[(i + w * 2) * 4]) / 9;
-            const soft = Math.round(src[i * 4] * 0.5 + avg * 0.5);
-            d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = soft;
+          // Soften all marks
+          if (src[i * 4] < 240) {
+            let sum = 0;
+            for(let dy=-1; dy<=1; dy++) for(let dx=-1; dx<=1; dx++) sum += src[(i + dy*w + dx)*4];
+            const avg = sum / 9;
+            d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = Math.round(src[i * 4] * 0.3 + avg * 0.7);
           }
         }
       }
-      // Step 2 -- colorize from original with chalky lift
       for (let i = 0; i < n; i++) {
         const gray = d[i * 4];
         if (gray >= BG) {
-          d[i * 4] = 255;
-          d[i * 4 + 1] = 251;
-          d[i * 4 + 2] = 242; // warm paper tooth
+          d[i * 4] = 255; d[i * 4 + 1] = 250; d[i * 4 + 2] = 240;
         } else if (originalColors) {
+          // Pastel: desaturated "chalky" look, heavy paper base tint
           const oR = originalColors[i * 3];
           const oG = originalColors[i * 3 + 1];
           const oB = originalColors[i * 3 + 2];
           const oLum = oR * 0.299 + oG * 0.587 + oB * 0.114;
-          // Very vivid saturated pastels — 2.5x saturation boost
-          const sr = oLum + (oR - oLum) * 2.5;
-          const sg = oLum + (oG - oLum) * 2.5;
-          const sb = oLum + (oB - oLum) * 2.5;
-          // Solid color: less paper blending than crayon (lower floor)
-          const t = Math.max(gray, 15) / 255;
-          d[i * 4]     = Math.max(0, Math.min(255, Math.round(sr * (1 - t) + 255 * t)));
-          d[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(sg * (1 - t) + 251 * t)));
-          d[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(sb * (1 - t) + 242 * t)));
-        } else {
-          const chalky = Math.max(55, Math.round(gray + (BG - gray) * 0.25));
-          d[i * 4] = Math.min(255, chalky + 10);
-          d[i * 4 + 1] = Math.min(255, chalky + 5);
-          d[i * 4 + 2] = Math.max(0, chalky - 8);
+          const t = Math.max(gray, 20) / 255;
+          d[i * 4]     = Math.round(oR * 0.7 + 255 * 0.3 * t);
+          d[i * 4 + 1] = Math.round(oG * 0.7 + 250 * 0.3 * t);
+          d[i * 4 + 2] = Math.round(oB * 0.7 + 240 * 0.3 * t);
         }
-      }
-      // Step 3 -- heavy grain with paper tooth texture
-      for (let i = 0; i < n; i++) {
-        const lum = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
-        if (lum > 40 && lum < 240) {
-          const g = (Math.random() - 0.5) * 22;
-          const tooth = Math.random() < 0.05 ? 20 : 0;
-          d[i * 4] = Math.max(0, Math.min(255, d[i * 4] + g + tooth));
-          d[i * 4 + 1] = Math.max(0, Math.min(255, d[i * 4 + 1] + g + tooth));
-          d[i * 4 + 2] = Math.max(0, Math.min(255, d[i * 4 + 2] + g + tooth));
+        // Heavy, coarse grain
+        if (d[i*4] < 240) {
+           const g = (Math.random() - 0.5) * 30;
+           d[i*4] = Math.max(0, Math.min(255, d[i*4] + g));
+           d[i*4+1] = Math.max(0, Math.min(255, d[i*4+1] + g));
+           d[i*4+2] = Math.max(0, Math.min(255, d[i*4+2] + g));
         }
       }
       break;
     }
 
     case 'crayon': {
-      // Wax crayon: colorizes from original image, waxy saturation boost, paper tooth grain
+      // Wax crayon: waxy saturation boost, clear "waxy" texture, vivid colors.
       for (let i = 0; i < n; i++) {
-        const gray = d[i * 4]; // sketch is grayscale at this point
+        const gray = d[i * 4];
         if (gray >= BG) {
-          d[i * 4] = 255;
-          d[i * 4 + 1] = 253;
-          d[i * 4 + 2] = 245;
+          d[i * 4] = 255; d[i * 4 + 1] = 253; d[i * 4 + 2] = 245;
         } else if (originalColors) {
-          // Pull color from original image, modulated by sketch darkness
+          // Strong saturation boost
           const oR = originalColors[i * 3];
           const oG = originalColors[i * 3 + 1];
           const oB = originalColors[i * 3 + 2];
-          const oLum = oR * 0.299 + oG * 0.587 + oB * 0.114;
-          // Boost saturation 1.5x — crayons are vivid
-          const sr = oLum + (oR - oLum) * 1.5;
-          const sg = oLum + (oG - oLum) * 1.5;
-          const sb = oLum + (oB - oLum) * 1.5;
-          // Modulate by sketch darkness (gray/255 as opacity blend with paper)
-          const t = gray / 255;
-          d[i * 4]     = Math.max(0, Math.min(255, Math.round(sr * (1 - t) + 255 * t)));
-          d[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(sg * (1 - t) + 253 * t)));
-          d[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(sb * (1 - t) + 245 * t)));
-        } else {
-          // Fallback: warm monochrome waxy tint if no original colors
-          const waxy = Math.max(15, Math.round(gray * 0.82));
-          d[i * 4] = Math.min(255, waxy + 10);
-          d[i * 4 + 1] = Math.min(255, waxy + 4);
-          d[i * 4 + 2] = Math.max(0, waxy - 8);
+          d[i * 4]     = Math.max(0, Math.min(255, oR + (oR - 128) * 0.8));
+          d[i * 4 + 1] = Math.max(0, Math.min(255, oG + (oG - 128) * 0.8));
+          d[i * 4 + 2] = Math.max(0, Math.min(255, oB + (oB - 128) * 0.8));
         }
-      }
-      // Heavy paper tooth grain — wax skips over tooth
-      for (let i = 0; i < n; i++) {
-        const lum = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
-        if (lum > 15 && lum < 230) {
-          const g = (Math.random() - 0.5) * 24;
-          const gap = Math.random() < 0.04 ? 18 : 0;
-          d[i * 4]     = Math.max(0, Math.min(255, d[i * 4] + g + gap));
-          d[i * 4 + 1] = Math.max(0, Math.min(255, d[i * 4 + 1] + g + gap));
-          d[i * 4 + 2] = Math.max(0, Math.min(255, d[i * 4 + 2] + g + gap));
+        // Waxy skip grain
+        if (Math.random() < 0.1) {
+          const skip = 15;
+          d[i * 4] = Math.min(255, d[i * 4] + skip);
+          d[i * 4 + 1] = Math.min(255, d[i * 4 + 1] + skip);
+          d[i * 4 + 2] = Math.min(255, d[i * 4 + 2] + skip);
         }
       }
       break;
     }
 
     case 'coloredpencil': {
-      // Colored pencil: colorizes from original, vivid layered strokes, diagonal hatching
+      // Colored pencil: precise, layered, diagonal hatching, subtle color.
       for (let i = 0; i < n; i++) {
-        const gray = d[i * 4]; // sketch is grayscale at this point
+        const gray = d[i * 4];
         if (gray >= BG) {
-          d[i * 4] = 255;
-          d[i * 4 + 1] = 254;
-          d[i * 4 + 2] = 250;
+          d[i * 4] = 255; d[i * 4 + 1] = 254; d[i * 4 + 2] = 250;
         } else if (originalColors) {
-          // Pull color from original, modulated by sketch value
+          // Modulated original color, lower saturation than crayon/pastel
           const oR = originalColors[i * 3];
           const oG = originalColors[i * 3 + 1];
           const oB = originalColors[i * 3 + 2];
-          const oLum = oR * 0.299 + oG * 0.587 + oB * 0.114;
-          // Boost saturation 1.3x — colored pencils are vivid but lighter than crayon
-          const sr = oLum + (oR - oLum) * 1.3;
-          const sg = oLum + (oG - oLum) * 1.3;
-          const sb = oLum + (oB - oLum) * 1.3;
-          // Blend with paper based on sketch darkness; slight lift (pencil can't go fully black)
-          const t = Math.max(gray, 20) / 255;
-          d[i * 4]     = Math.max(0, Math.min(255, Math.round(sr * (1 - t) + 255 * t)));
-          d[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(sg * (1 - t) + 254 * t)));
-          d[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(sb * (1 - t) + 250 * t)));
-        } else {
-          // Fallback: warm tint if no original colors
-          const lifted = Math.max(25, Math.round(gray + (BG - gray) * 0.08));
-          d[i * 4] = Math.min(255, lifted + 2);
-          d[i * 4 + 1] = lifted;
-          d[i * 4 + 2] = Math.max(0, lifted - 2);
+          d[i * 4]     = Math.round(oR * 0.9 + 25 * (gray/255));
+          d[i * 4 + 1] = Math.round(oG * 0.9 + 25 * (gray/255));
+          d[i * 4 + 2] = Math.round(oB * 0.9 + 25 * (gray/255));
         }
       }
-      // Diagonal hatching texture — pencil stroke direction
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
+      // Diagonal hatch
+      for (let y = 0; y < h; y += 2) {
+        for (let x = 0; x < w; x += 2) {
           const i = y * w + x;
-          const lum = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
-          if (lum > 25 && lum < 230) {
-            const stripe = Math.sin((x + y) * 0.8) * 8;
-            const g = (Math.random() - 0.5) * 10 + stripe;
-            d[i * 4]     = Math.max(0, Math.min(255, d[i * 4] + g));
-            d[i * 4 + 1] = Math.max(0, Math.min(255, d[i * 4 + 1] + g));
-            d[i * 4 + 2] = Math.max(0, Math.min(255, d[i * 4 + 2] + g));
+          if (d[i * 4] < 230) {
+            const stripe = Math.sin((x + y) * 0.5) > 0 ? 15 : 0;
+            d[i * 4] += stripe; d[i * 4 + 1] += stripe; d[i * 4 + 2] += stripe;
           }
         }
       }
