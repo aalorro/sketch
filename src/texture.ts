@@ -25,15 +25,23 @@ export function generateTexture(
     const py = Math.floor(i / 4 / w);
     let v: number;
     if (type === 'paper') {
-      v = 200 + Math.floor(Math.random() * 55);
+      // Fine-grained, subtle paper texture
+      v = 220 + Math.floor(Math.random() * 35);
     } else if (type === 'rough') {
-      v = 160 + Math.floor(Math.random() * 95);
+      // Coarse, high-contrast rough paper texture
+      v = 120 + Math.floor(Math.random() * 120);
+      if (Math.random() < 0.05) v -= 50; // Random dark spots
     } else if (type === 'film') {
-      v = 100 + Math.floor(Math.random() * 155);
+      // Grainy film texture
+      v = 80 + Math.floor(Math.random() * 140);
+      // Add slight graininess
+      v += Math.floor(Math.random() * 30) - 15;
     } else {
-      // canvas weave
-      v = (px % 4 < 2) === (py % 4 < 2) ? 220 : 180;
-      v += Math.floor(Math.random() * 20) - 10;
+      // canvas weave - directional weave effect
+      // Increased contrast and pattern size
+      const weave = (px % 8 < 4) === (py % 8 < 4);
+      v = weave ? 230 : 160;
+      v += Math.floor(Math.random() * 30) - 15;
       v = Math.max(0, Math.min(255, v));
     }
     d[i] = d[i + 1] = d[i + 2] = v;
@@ -63,6 +71,8 @@ export function applyTextureOverlay(
   ctx.save();
   ctx.globalAlpha = opacity;
   ctx.globalCompositeOperation = 'multiply';
+  // Try 'overlay' for better texture rendering?
+  // Let's stick with multiply for now, but maybe darken the result more
   ctx.drawImage(tc, 0, 0, w, h);
   ctx.restore();
 }
